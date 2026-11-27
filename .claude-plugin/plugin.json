@@ -1,6 +1,6 @@
 {
   "name": "patrick-reynolds-skills",
-  "version": "0.9.1",
+  "version": "0.10.0",
   "description": "General-purpose Claude Code skills (explain, refactor, refactor-and-review, split-pr, code-review walkthroughs, code-flow diagrams, Excel tables), writing styles loaded every session, and a hook catalog",
   "author": {
     "name": "PatrickReynoldsCoding",

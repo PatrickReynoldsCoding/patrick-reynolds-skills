@@ -3,6 +3,7 @@
   GET  /                         the page
   GET  /api/sessions?older=1     Claude sessions: id, name, when last active (active ones only, unless older=1)
   GET  /api/brain?session=<id>   that session's items and notes
+  GET  /api/cost?session=<id>    the session's cost at API prices, and the brain's estimated share (brain_cost.py)
   POST /api/action               {session, action: tick | untick | dismiss | note | general_note, item_id?, text?}
 
 Run: python3 ~/.claude/brain/brain_server.py
@@ -16,6 +17,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Dict, List, Optional, Tuple
 from urllib.parse import parse_qs, urlparse
 
+from brain_cost import cost_of_session
 from brain_store import DISMISSED, DONE, OPEN, find_item, now_iso, read_brain, record_change_from_patrick, update_brain
 
 PORT = 8765
@@ -143,6 +145,8 @@ class BrainHandler(BaseHTTPRequestHandler):
                 self._send(200, page.read(), "text/html; charset=utf-8")
         elif url.path == "/api/sessions":
             self._send_json(list_sessions(include_older=query.get("older") == ["1"]))
+        elif url.path == "/api/cost" and "session" in query:
+            self._send_json(cost_of_session(query["session"][0]))
         elif url.path == "/api/brain" and "session" in query:
             self._send_json(read_brain(query["session"][0]))
         else:

@@ -17,7 +17,7 @@ PAGE="http://localhost:8765/"
 
 echo "1. Code → $BRAIN"
 mkdir -p "$BRAIN"
-cp "$SOURCE"/brain_store.py "$SOURCE"/brain.py "$SOURCE"/brain_server.py "$SOURCE"/brain_hooks.py "$SOURCE"/open_page.py "$SOURCE"/page.html "$SOURCE"/mock.html "$BRAIN"/
+cp "$SOURCE"/brain_store.py "$SOURCE"/brain.py "$SOURCE"/brain_server.py "$SOURCE"/brain_hooks.py "$SOURCE"/open_page.py "$SOURCE"/page.html "$SOURCE"/mock.html "$SOURCE"/brain_cost.py "$SOURCE"/claude_md_rule.md "$BRAIN"/
 
 echo "2. Server at login: $AGENT_PLIST"
 mkdir -p "$HOME/Library/LaunchAgents"
@@ -85,6 +85,8 @@ echo "5. Rule → ~/.claude/CLAUDE.md"
 if ! grep -q "^## Session brain page: keep it current" "$HOME/.claude/CLAUDE.md" 2>/dev/null; then
   printf '\n' >> "$HOME/.claude/CLAUDE.md"
   cat "$SOURCE/claude_md_rule.md" >> "$HOME/.claude/CLAUDE.md"
+  # The cost estimate counts the rule only in sessions that started after it was added.
+  date -u +%Y-%m-%dT%H:%M:%S+00:00 > "$BRAIN/rule_added_at"
 fi
 
 echo "Done. Page: $PAGE  App: $APP (drag it to the Dock)"

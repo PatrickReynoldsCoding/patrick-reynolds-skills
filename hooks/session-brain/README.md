@@ -22,6 +22,8 @@ session. Claude adds to it as you work, hooks add background jobs on their own, 
 - **A guide:** the ? button at the top explains each section, the buttons and how your changes reach Claude
   (`http://localhost:8765/?guide` opens it straight away). Hovering a section's title says what it holds.
 - **Quiet attention:** a changed item glows for a minute, and the tab title shows a count of changes you haven't seen.
+- **What it costs:** the top right shows "Brain ~$0.41 · session $54.08": an estimate of what the page has cost
+  the session (about ±20%), and the session's exact total, both at API prices. Hover it for the breakdown.
 - **Not on it:** code, logs, every tool step, secrets. One line per item, at most 5 shown per section.
 
 ## Mock
@@ -60,6 +62,10 @@ replaces every part.
   tab is closed and opened again. Elsewhere a Chrome `--app` window.
 - **`brain_server.py`** serves the page and its data. Running sessions come from Claude Code's `~/.claude/sessions/*.json`
   (one per running process); names come from the session's title in its transcript.
+- **`brain_cost.py`** reads the session's transcript (only new lines on each call). The session total is exact from
+  each request's token counts. The brain's share is counted from text (characters / 4) at the request's model's
+  prices: each `brain.py` / `open_page.py` command and its result (written to the cache once, then read on every
+  later request), the prompt hook's notes, and the CLAUDE.md rule for sessions that started after `rule_added_at`.
 - **`brain_hooks.py`**:
 
   | Hook | What it does |
@@ -74,7 +80,7 @@ replaces every part.
 
 - The page, the server and the job hooks: none.
 - Your page changes: a few lines in Claude's context, only on the prompt after you change something.
-- Claude's own updates: one short `brain.py` command per item.
+- Claude's own updates: one short `brain.py` command per item. The page's top right shows the running estimate.
 
 ## Uninstall
 

@@ -66,6 +66,7 @@
   .more { font-size: 12px; color: var(--muted); background: none; border: none; cursor: pointer; padding: 4px; }
   .empty { color: var(--faint); font-size: 13px; padding: 4px; }
   .general-notes { grid-column: 1 / -1; font-size: 13px; color: var(--muted); }
+  .cost { font-size: 12px; color: var(--muted); white-space: nowrap; cursor: help; border-bottom: 1px dotted var(--faint); }
   .guide-button { font: inherit; font-size: 13px; border: 1px solid var(--line); background: var(--card); color: var(--muted);
                   border-radius: 999px; width: 24px; height: 24px; cursor: pointer; padding: 0; }
   .guide-button:hover { color: var(--text); }
@@ -91,6 +92,7 @@
   <form class="note-to-claude" id="general-note">
     <input type="text" placeholder="Note to Claude…" aria-label="Note to Claude">
   </form>
+  <span class="cost" id="cost" hidden></span>
   <button class="guide-button" id="open-guide" title="How this page works">?</button>
 </header>
 <dialog id="guide">
@@ -123,6 +125,13 @@
     <li>An item that changes glows for about a minute.</li>
     <li>While the tab is in the background, its title counts the changes you haven't seen, e.g. "(2) Session brain".</li>
     <li>The dropdown at the top switches between running sessions. Tick "older sessions" to see closed ones.</li>
+  </ul>
+  <h2>The cost at the top right</h2>
+  <ul>
+    <li><b>Brain ~$…</b> estimates what this page has cost the session: Claude's page updates, carrying them in its
+      context afterwards, and the rule in CLAUDE.md. Good to roughly ±20%. Hover it for the breakdown.</li>
+    <li><b>session $…</b> is the whole session, exact, from its transcript.</li>
+    <li>Both are at API prices. On a subscription you aren't billed per token.</li>
   </ul>
 </dialog>
 <main id="board"></main>
@@ -297,10 +306,32 @@ async function refreshSessions() {
   updateTitle();
 }
 
+const COST_POLL_MS = 30000;
+const dollars = (value) => (value > 0 && value < 0.01 ? "<$0.01" : "$" + value.toFixed(2));
+
+async function refreshCost() {
+  const costBox = document.getElementById("cost");
+  if (!sessionId) return;
+  const cost = await (await fetch("/api/cost?session=" + encodeURIComponent(sessionId))).json();
+  if (cost === null) { costBox.hidden = true; return; }
+  const brain = cost.brain;
+  costBox.textContent = "Brain ~" + dollars(brain.total) + " · session " + dollars(cost.session_total);
+  costBox.title = [
+    "What this page has cost this session, at API prices (an estimate, roughly ±20%):",
+    "  " + dollars(brain.commands) + "  Claude's " + cost.brain_commands + " page updates (writing them, and their replies)",
+    "  " + dollars(brain.carry_over) + "  carrying those updates along in Claude's context on later requests",
+    "  " + dollars(brain.rule) + "  the 'keep it current' rule in CLAUDE.md" + (cost.rule_loaded ? "" : " (not loaded: the session started before it)"),
+    "",
+    "The session's " + dollars(cost.session_total) + " over " + cost.requests + " requests is exact, from the transcript.",
+    "On a subscription you aren't billed per token: these are what it would cost on the API.",
+  ].join("\n");
+  costBox.hidden = false;
+}
+
 sessionSelect.onchange = () => {
   sessionId = sessionSelect.value; location.hash = sessionId;
   lastUpdatedById = null; glowUntilById = {}; unseenChanges = 0; expanded = new Set();
-  refreshSessions(); refreshBrain();
+  refreshSessions(); refreshBrain(); refreshCost();
 };
 olderBox.onchange = refreshSessions;
 document.getElementById("open-guide").onclick = () => document.getElementById("guide").showModal();
@@ -317,6 +348,8 @@ window.addEventListener("hashchange", () => { const id = decodeURIComponent(loca
 refreshSessions().then(refreshBrain);
 setInterval(refreshBrain, BRAIN_POLL_MS);
 setInterval(refreshSessions, SESSIONS_POLL_MS);
+refreshCost();
+setInterval(refreshCost, COST_POLL_MS);
 </script>
 </body>
 </html>
