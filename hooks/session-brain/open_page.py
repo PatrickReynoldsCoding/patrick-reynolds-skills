@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Opens the session brain page for the current Claude session.
 
-In Orca: a browser tab in this terminal's Orca workspace, focused; an open page tab is reused rather than opened twice.
+In Orca: a browser tab split to the right of the terminal, in this terminal's Orca workspace. Orca can only split a tab
+when it creates it, so an open page tab there is closed and opened again.
 Elsewhere: Session Brain.app (its own Chrome window). Starts the server first if it isn't answering.
 
   open_page.py            the current session ($CLAUDE_CODE_SESSION_ID)
@@ -61,28 +62,26 @@ def orca_workspace_of_this_terminal(orca: str) -> Optional[str]:
     return None
 
 
-def existing_page_tab(orca: str, workspace: str) -> Optional[str]:
+def open_page_tabs(orca: str, workspace: str) -> List[str]:
     listing = orca_json(orca, ["tab", "list", "--worktree", workspace])
     tabs = listing.get("result", listing)
     if isinstance(tabs, dict):
         tabs = tabs.get("tabs", [])
+    page_tabs = []
     for tab in tabs:
         if str(tab.get("url", "")).startswith(PAGE_URL):
-            return tab.get("browserPageId")
-    return None
+            page_tabs.append(tab["browserPageId"])
+    return page_tabs
 
 
 def open_in_orca(orca: str, page: str) -> bool:
     workspace = orca_workspace_of_this_terminal(orca)
     if workspace is None:
         return False
-    page_tab = existing_page_tab(orca, workspace)
-    if page_tab is not None:
-        subprocess.run([orca, "goto", "--url", page, "--page", page_tab, "--worktree", workspace], check=True, capture_output=True, timeout=ORCA_TIMEOUT_SECONDS)
-        subprocess.run([orca, "tab", "switch", "--page", page_tab, "--worktree", workspace, "--focus"], check=True, capture_output=True, timeout=ORCA_TIMEOUT_SECONDS)
-    else:
-        subprocess.run([orca, "tab", "create", "--url", page, "--worktree", workspace, "--focus"], check=True, capture_output=True, timeout=ORCA_TIMEOUT_SECONDS)
-    print(f"Opened in Orca: {page}")
+    for page_tab in open_page_tabs(orca, workspace):
+        subprocess.run([orca, "tab", "close", "--page", page_tab, "--worktree", workspace], check=True, capture_output=True, timeout=ORCA_TIMEOUT_SECONDS)
+    subprocess.run([orca, "tab", "create", "--url", page, "--worktree", workspace, "--split", "right", "--focus"], check=True, capture_output=True, timeout=ORCA_TIMEOUT_SECONDS)
+    print(f"Opened in Orca, split to the right of the terminal: {page}")
     return True
 
 

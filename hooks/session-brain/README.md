@@ -30,7 +30,7 @@ session. Claude adds to it as you work, hooks add background jobs on their own, 
 
 Then drag `~/Applications/Session Brain.app` to the Dock: it starts the server if it isn't running and opens the page in
 its own Chrome window (or your browser without Chrome). Or type `/session-brain` in a session (the skill of the same
-name): in Orca it opens as a browser tab in that terminal's workspace. `install.sh` can be run again after a change: it
+name): in Orca it opens as a browser tab split to the right of that terminal. `install.sh` can be run again after a change: it
 replaces every part.
 
 | Part | Where |
@@ -47,7 +47,8 @@ replaces every part.
 - **`brain.py`**, Claude's command line: `add <section> "<text>" [--link <label> <url>]`, `done <id>`, `drop <id>`,
   `move <id> <section>`, `edit <id> "<text>"`, `list`, `url`. The session comes from `$CLAUDE_CODE_SESSION_ID`.
 - **`open_page.py`** opens the page for the current session: in Orca a tab in the terminal's workspace (found from
-  `$ORCA_AGENT_SESSION_ID` in `orca worktree ps`; an open page tab is reused), elsewhere a Chrome `--app` window.
+  `$ORCA_AGENT_SESSION_ID` in `orca worktree ps`), split to the right; Orca only splits a tab it creates, so an open page
+  tab is closed and opened again. Elsewhere a Chrome `--app` window.
 - **`brain_server.py`** serves the page and its data. Running sessions come from Claude Code's `~/.claude/sessions/*.json`
   (one per running process); names come from the session's title in its transcript.
 - **`brain_hooks.py`**:
