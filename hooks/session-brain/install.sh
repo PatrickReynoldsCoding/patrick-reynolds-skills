@@ -17,7 +17,7 @@ PAGE="http://localhost:8765/"
 
 echo "1. Code → $BRAIN"
 mkdir -p "$BRAIN"
-cp "$SOURCE"/brain_store.py "$SOURCE"/brain.py "$SOURCE"/brain_server.py "$SOURCE"/brain_hooks.py "$SOURCE"/page.html "$BRAIN"/
+cp "$SOURCE"/brain_store.py "$SOURCE"/brain.py "$SOURCE"/brain_server.py "$SOURCE"/brain_hooks.py "$SOURCE"/open_page.py "$SOURCE"/page.html "$BRAIN"/
 
 echo "2. Server at login: $AGENT_PLIST"
 mkdir -p "$HOME/Library/LaunchAgents"
