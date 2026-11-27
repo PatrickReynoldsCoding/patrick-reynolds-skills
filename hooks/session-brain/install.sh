@@ -17,7 +17,9 @@ PAGE="http://localhost:8765/"
 
 echo "1. Code → $BRAIN"
 mkdir -p "$BRAIN"
-cp "$SOURCE"/brain_store.py "$SOURCE"/brain.py "$SOURCE"/brain_server.py "$SOURCE"/brain_hooks.py "$SOURCE"/open_page.py "$SOURCE"/page.html "$SOURCE"/mock.html "$SOURCE"/brain_cost.py "$SOURCE"/claude_md_rule.md "$BRAIN"/
+cp "$SOURCE"/brain_store.py "$SOURCE"/brain.py "$SOURCE"/brain_server.py "$SOURCE"/brain_hooks.py "$SOURCE"/open_page.py "$SOURCE"/page.html "$SOURCE"/mock.html "$SOURCE"/brain_cost.py "$SOURCE"/claude_md_rule.md "$SOURCE"/migrate_to_groups.py "$BRAIN"/
+# Pages made before groups and Results: To check becomes a Check group, finished jobs move to Results. Safe to rerun.
+(cd "$BRAIN" && "$PYTHON" migrate_to_groups.py > /dev/null)
 
 echo "2. Server at login: $AGENT_PLIST"
 mkdir -p "$HOME/Library/LaunchAgents"
@@ -81,12 +83,27 @@ for (event, matcher), subcommand in wanted.items():
 json.dump(settings, open(path, "w"), indent=2)
 EOF
 
-echo "5. Rule → ~/.claude/CLAUDE.md"
-if ! grep -q "^## Session brain page: keep it current" "$HOME/.claude/CLAUDE.md" 2>/dev/null; then
-  printf '\n' >> "$HOME/.claude/CLAUDE.md"
-  cat "$SOURCE/claude_md_rule.md" >> "$HOME/.claude/CLAUDE.md"
+echo "5. Rule → ~/.claude/CLAUDE.md (an older copy is replaced)"
+touch "$HOME/.claude/CLAUDE.md"
+if ! grep -q "^## Session brain page: keep it current" "$HOME/.claude/CLAUDE.md"; then
   # The cost estimate counts the rule only in sessions that started after it was added.
   date -u +%Y-%m-%dT%H:%M:%S+00:00 > "$BRAIN/rule_added_at"
 fi
+cp "$HOME/.claude/CLAUDE.md" "$HOME/.claude/backups/CLAUDE.md.before-session-brain-$(date +%Y%m%d%H%M%S)"
+"$PYTHON" - "$SOURCE/claude_md_rule.md" <<'EOF'
+import os, re, sys
+heading = "## Session brain page: keep it current"
+path = os.path.expanduser("~/.claude/CLAUDE.md")
+rule = open(sys.argv[1]).read().rstrip("\n") + "\n"
+text = open(path).read()
+if heading not in text:
+    text = text.rstrip("\n") + "\n\n" + rule
+else:
+    start = text.index(heading)
+    following = re.search(r"^## ", text[start + len(heading):], re.MULTILINE)
+    end = start + len(heading) + following.start() if following else len(text)
+    text = text[:start] + rule + ("\n" + text[end:] if following else "")
+open(path, "w").write(text)
+EOF
 
 echo "Done. Page: $PAGE  App: $APP (drag it to the Dock)"

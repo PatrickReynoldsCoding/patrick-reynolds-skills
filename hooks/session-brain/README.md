@@ -7,18 +7,22 @@ session. Claude adds to it as you work, hooks add background jobs on their own, 
 
 | Section | What's in it | Added by |
 |---|---|---|
-| Now | The step Claude is on, or the question it is waiting for you to answer | Claude |
-| Juggling | Threads that need more work later, and background jobs that finished ("Finished: …") | Claude, hooks |
-| Waiting on | Background commands and agents, reviewers, CI runs, with how long they've waited | hooks, Claude |
-| To check | Things Claude stated but hasn't verified | Claude |
+| Now | The one thing in hand: the step Claude is on, or the question it is waiting for you to answer | Claude |
+| Juggling | A queue of the decisions in the air, numbered in the order you'll take them (drag to reorder). Things nobody has confirmed yet sit in its Check group | Claude |
+| Waiting on | Out of our hands: one PR reviews group (an entry per PR), CI and eval runs, background agents, with how long they've waited | hooks, Claude |
+| Results | What came back from a background agent or command, for you to look at | hooks, Claude |
 | I promised | Things Claude said it would do later | Claude |
 | Consider | Ideas you didn't ask for (folded) | Claude |
 | Done today | What finished today (folded, faded) | Claude, you |
 
+- **Click an entry** to open it: a group shows its entries, others show their detail lines.
+- **Empty panels are hidden.**
+
 - **One page per session.** A slim dropdown at the top switches between the sessions whose Claude process is running,
   labelled Orca or terminal. Tick "older sessions" to see closed ones.
-- **What you can do on it:** tick an item off ✓, dismiss it ×, add a note ✎, or type a note to Claude at the top.
-  Claude sees your changes at the start of its next reply. Answers to Claude's questions still go in the terminal.
+- **What you can do on it:** tick an item off ✓, dismiss it ×, add a note ✎, drag the Juggling queue into your order, or
+  type a note to Claude at the top.
+  Claude sees your changes, including the new queue order, at the start of its next reply. Answers to Claude's questions still go in the terminal.
 - **A guide:** the ? button at the top explains each section, the buttons and how your changes reach Claude
   (`http://localhost:8765/?guide` opens it straight away). Hovering a section's title says what it holds.
 - **Quiet attention:** a changed item glows for a minute, and the tab title shows a count of changes you haven't seen.
@@ -55,8 +59,10 @@ replaces every part.
 
 ## How it works
 
-- **`brain.py`**, Claude's command line: `add <section> "<text>" [--link <label> <url>]`, `done <id>`, `drop <id>`,
-  `move <id> <section>`, `edit <id> "<text>"`, `list`, `url`. The session comes from `$CLAUDE_CODE_SESSION_ID`.
+- **`brain.py`**, Claude's command line: `add <section> "<text>" [--detail "<line>"] [--link <label> <url>] [--group "<name>"]`
+  (`add check "…"` is the Check group in Juggling), `detail <id> "<line>"`, `order <id> <n>`, `done <id>`, `drop <id>`
+  (a group: with its open entries), `move <id> <section>`, `edit <id> "<text>"`, `list`, `url`. The session comes from
+  `$CLAUDE_CODE_SESSION_ID`.
 - **`open_page.py`** opens the page for the current session: in Orca a tab in the terminal's workspace (found from
   `$ORCA_AGENT_SESSION_ID` in `orca worktree ps`), split to the right; Orca only splits a tab it creates, so an open page
   tab is closed and opened again. Elsewhere a Chrome `--app` window.
@@ -71,8 +77,8 @@ replaces every part.
   | Hook | What it does |
   |---|---|
   | `PostToolUse` (Bash, Agent) | A background command or agent goes into Waiting on. A subagent's own jobs and foreground commands don't. |
-  | `Stop`, `SubagentStop` | A waiting job that's no longer in the payload's running `background_tasks` moves to Juggling as "Finished: …". |
-  | `UserPromptSubmit` | Your ticks, dismissals and notes since Claude's last reply go into its context, once each. |
+  | `Stop`, `SubagentStop` | A waiting job that's no longer in the payload's running `background_tasks` moves to Results. |
+  | `UserPromptSubmit` | Your ticks, dismissals, notes and queue order since Claude's last reply go into its context, once each. |
 
   A failing hook writes to `~/.claude/brain/hook_errors.log` and never interrupts the session.
 

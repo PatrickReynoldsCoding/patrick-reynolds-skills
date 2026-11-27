@@ -3,7 +3,7 @@
 
   brain_hooks.py started     PostToolUse (Bash|Agent): a background command or agent goes into "Waiting on"
   brain_hooks.py check-done  Stop and SubagentStop: a waiting job missing from the running background tasks has
-                             finished; it moves to "Juggling" as "Finished: …", for Claude and Patrick to look at
+                             finished; it moves to "Results", for Claude and Patrick to look at
   brain_hooks.py prompt      UserPromptSubmit: tells Claude what Patrick ticked, dismissed or noted on the page
   brain_hooks.py log         any event: appends the payload's keys to hook_payloads.log (prompts are not logged)
 
@@ -57,8 +57,8 @@ def check_done(payload: Dict) -> None:
         for item in brain["items"]:
             is_waiting_job = item.get("job_id") is not None and item["section"] == "waiting" and item["status"] == OPEN
             if is_waiting_job and item["job_id"] not in running_job_ids:
-                item["section"] = "juggling"
-                item["text"] = "Finished: " + item["text"]
+                item["section"] = "results"
+                item.setdefault("details", []).append(f"Finished {datetime.now().strftime('%H:%M')}")
                 item["updated"] = now_iso()
 
     update_brain(payload["session_id"], change)
@@ -72,6 +72,8 @@ def _describe_change(change: Dict) -> str:
         return f"put back {item_text} (not done)"
     if change["kind"] == "dismiss":
         return f"dismissed {item_text} (not needed)"
+    if change["kind"] == "reorder":
+        return f"put the Juggling queue in this order: {change['text']}"
     if change["item_id"] is None:
         return f'left you a note: "{change["text"]}"'
     return f'noted on {item_text}: "{change["text"]}"'

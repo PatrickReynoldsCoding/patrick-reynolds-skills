@@ -14,14 +14,16 @@ from typing import Callable, Dict, Iterator, List, Optional
 
 SESSION_NOTES_FOLDER = os.path.expanduser("~/.claude/notes/sessions")
 
-# In the page's order. "done" holds what was finished, shown faded under "Done today".
-SECTIONS = ["now", "juggling", "waiting", "check", "promised", "consider", "done"]
+# In the page's order. "done" holds what was finished, shown faded under "Done today". Things to check are a "Check"
+# group in juggling.
+SECTIONS = ["now", "juggling", "waiting", "results", "promised", "consider", "done"]
+CHECK_GROUP = "Check"
 
 SECTION_TITLE_BY_NAME = {
     "now": "Now",
     "juggling": "Juggling",
     "waiting": "Waiting on",
-    "check": "To check",
+    "results": "Results",
     "promised": "I promised",
     "consider": "Consider",
     "done": "Done today",
@@ -82,7 +84,17 @@ def find_item(brain: Dict, item_id: str) -> Dict:
     raise KeyError(f"no item {item_id} in session {brain['session_id']}")
 
 
-def new_item(section: str, text: str, links: List[Dict[str, str]], added_by: str) -> Dict:
+def new_item(
+    section: str,
+    text: str,
+    links: List[Dict[str, str]],
+    added_by: str,
+    details: Optional[List[str]] = None,
+    parent: Optional[str] = None,
+    is_group: bool = False,
+) -> Dict:
+    """An item, or a group (is_group) whose items name it as their parent. details are the lines shown when the item
+    is opened on the page."""
     if section not in SECTIONS:
         raise ValueError(f"unknown section {section}: one of {', '.join(SECTIONS)}")
     created = now_iso()
@@ -91,12 +103,29 @@ def new_item(section: str, text: str, links: List[Dict[str, str]], added_by: str
         "section": section,
         "text": text,
         "links": links,
+        "details": details or [],
+        "parent": parent,
+        "is_group": is_group,
         "status": OPEN,
         "created": created,
         "updated": created,
         "notes": [],
         "added_by": added_by,
     }
+
+
+def next_position(brain: Dict, section: str) -> int:
+    """Juggling is a queue in Patrick's order: a new item goes last."""
+    positions = [item.get("position", 0) for item in brain["items"]
+                 if item["section"] == section and item.get("parent") is None and item["status"] == OPEN]
+    return max(positions, default=0) + 1
+
+
+def open_group(brain: Dict, section: str, name: str) -> Optional[Dict]:
+    for item in brain["items"]:
+        if item.get("is_group") and item["section"] == section and item["text"] == name and item["status"] == OPEN:
+            return item
+    return None
 
 
 def record_change_from_patrick(brain: Dict, kind: str, item: Optional[Dict], text: str) -> None:

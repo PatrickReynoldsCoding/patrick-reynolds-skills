@@ -108,6 +108,17 @@ def list_sessions(include_older: bool) -> List[Dict]:
     return running + older
 
 
+def _open_members(brain: Dict, group_id: str) -> List[Dict]:
+    return [item for item in brain["items"] if item.get("parent") == group_id and item["status"] == OPEN]
+
+
+def _reorder(brain: Dict, ordered_ids: List[str]) -> str:
+    """The Juggling queue in the order Patrick dragged it to. Returns it as text for Claude: "1. …; 2. …"."""
+    for position, item_id in enumerate(ordered_ids, start=1):
+        find_item(brain, item_id)["position"] = position
+    return "; ".join(f"{position}. {find_item(brain, item_id)['text']}" for position, item_id in enumerate(ordered_ids, start=1))
+
+
 def apply_action(request: Dict) -> Dict:
     action, item_id, text = request["action"], request.get("item_id"), (request.get("text") or "").strip()
 
@@ -116,13 +127,20 @@ def apply_action(request: Dict) -> Dict:
             brain["notes"].append({"text": text, "at": now_iso()})
             record_change_from_patrick(brain, "note", None, text)
             return
+        if action == "reorder":
+            record_change_from_patrick(brain, "reorder", None, _reorder(brain, request["ids"]))
+            return
         item = find_item(brain, item_id)
+        closed_together = [item] + (_open_members(brain, item_id) if item.get("is_group") else [])
         if action == "tick":
-            item["status"], item["section_before_done"], item["section"] = DONE, item["section"], "done"
+            for closed in closed_together:
+                closed["status"], closed["section_before_done"], closed["section"] = DONE, closed["section"], "done"
+                closed["updated"] = now_iso()
         elif action == "untick":
             item["status"], item["section"] = OPEN, item.pop("section_before_done", "juggling")
         elif action == "dismiss":
-            item["status"] = DISMISSED
+            for closed in closed_together:
+                closed["status"], closed["updated"] = DISMISSED, now_iso()
         elif action == "note":
             item["notes"].append({"text": text, "at": now_iso()})
         else:
