@@ -19,6 +19,8 @@ session. Claude adds to it as you work, hooks add background jobs on their own, 
   labelled Orca or terminal. Tick "older sessions" to see closed ones.
 - **What you can do on it:** tick an item off ✓, dismiss it ×, add a note ✎, or type a note to Claude at the top.
   Claude sees your changes at the start of its next reply. Answers to Claude's questions still go in the terminal.
+- **A guide:** the ? button at the top explains each section, the buttons and how your changes reach Claude
+  (`http://localhost:8765/?guide` opens it straight away). Hovering a section's title says what it holds.
 - **Quiet attention:** a changed item glows for a minute, and the tab title shows a count of changes you haven't seen.
 - **Not on it:** code, logs, every tool step, secrets. One line per item, at most 5 shown per section.
 

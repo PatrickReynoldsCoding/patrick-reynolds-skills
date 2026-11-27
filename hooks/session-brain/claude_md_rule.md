@@ -7,8 +7,8 @@ http://localhost:8765 (code in `~/.claude/brain/`). Update it with
 | Section | Add when | Close when |
 |---|---|---|
 | `now` | You start the step you're on, or ask Patrick a question (put the question there, with its options in short) | The step is done or the question answered: `done`, or `edit` it to the next step |
-| `juggling` | A thread will need more work later (a PR, a decision still to make) | Finished: `done` |
-| `waiting` | You wait on something no hook sees: a reviewer, a CI run, someone's reply | It arrives: `move` it to `juggling`, or `done` |
+| `juggling` | The next move is ours: a thread to pick up later (a PR to merge, a decision still to make) | Finished: `done` |
+| `waiting` | The next move is someone else's, and no hook sees it: a reviewer, a CI run, someone's reply | It arrives: `move` it to `juggling`, or `done` |
 | `check` | You state something you haven't verified, or notice a thing to look at later | Checked: `done`, and say what you found |
 | `promised` | You tell Patrick you will do something later ("I'll report when…") | You did it: `done` |
 | `consider` | An idea he didn't ask for (instead of mentioning it; the parking-lot rule still applies) | He takes it up, or `drop` |

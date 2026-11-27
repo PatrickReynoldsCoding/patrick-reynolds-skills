@@ -66,6 +66,19 @@
   .more { font-size: 12px; color: var(--muted); background: none; border: none; cursor: pointer; padding: 4px; }
   .empty { color: var(--faint); font-size: 13px; padding: 4px; }
   .general-notes { grid-column: 1 / -1; font-size: 13px; color: var(--muted); }
+  .guide-button { font: inherit; font-size: 13px; border: 1px solid var(--line); background: var(--card); color: var(--muted);
+                  border-radius: 999px; width: 24px; height: 24px; cursor: pointer; padding: 0; }
+  .guide-button:hover { color: var(--text); }
+  dialog { max-width: 620px; width: calc(100vw - 32px); border: 1px solid var(--line); border-radius: 12px; background: var(--card);
+           color: var(--text); padding: 18px 22px; }
+  dialog::backdrop { background: rgba(0, 0, 0, .45); }
+  dialog h2 { font-size: 15px; margin: 14px 0 6px; } dialog h2:first-of-type { margin-top: 0; }
+  dialog table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  dialog td { padding: 4px 8px 4px 0; vertical-align: top; border-top: 1px solid var(--line); }
+  dialog td:first-child { white-space: nowrap; font-weight: 600; }
+  dialog p, dialog li { font-size: 14px; } dialog ul { list-style: disc; padding-left: 20px; }
+  dialog li { border-top: none; padding: 2px 0; }
+  dialog .close { float: right; font: inherit; border: none; background: none; color: var(--muted); cursor: pointer; font-size: 18px; }
   @media (max-width: 600px) { .note-to-claude { margin-left: 0; width: 100%; } .note-to-claude input { flex: 1; width: auto; }
                               .actions { display: flex; position: static; border: none; } }
 </style>
@@ -78,7 +91,40 @@
   <form class="note-to-claude" id="general-note">
     <input type="text" placeholder="Note to Claude…" aria-label="Note to Claude">
   </form>
+  <button class="guide-button" id="open-guide" title="How this page works">?</button>
 </header>
+<dialog id="guide">
+  <button class="close" onclick="document.getElementById('guide').close()" aria-label="Close">×</button>
+  <h2>What each section holds</h2>
+  <table>
+    <tr><td>Now</td><td>The step Claude is on, or the question it's waiting for you to answer.</td></tr>
+    <tr><td>Juggling</td><td>Open threads where <b>the next move is ours</b>: something to pick up later, or a finished job whose result we still need to look at.</td></tr>
+    <tr><td>Waiting on</td><td>Things where <b>the next move is someone else's</b>: a reviewer, CI or an eval run, a background agent. The time is how long it has waited.</td></tr>
+    <tr><td>To check</td><td>Things Claude said but hasn't verified yet.</td></tr>
+    <tr><td>I promised</td><td>Things Claude told you it would do later.</td></tr>
+    <tr><td>Consider</td><td>Ideas you didn't ask for. Folded so they don't distract.</td></tr>
+    <tr><td>Done today</td><td>What finished today, faded.</td></tr>
+  </table>
+  <h2>The buttons (hover an item to see them)</h2>
+  <table>
+    <tr><td>✓ Done</td><td>Moves the item to Done today.</td></tr>
+    <tr><td>✎ Note</td><td>Adds a note to the item for Claude, such as "do this after lunch". Press Enter to save.</td></tr>
+    <tr><td>× Not needed</td><td>Hides the item. Claude won't add it back.</td></tr>
+    <tr><td>↺ Put back</td><td>On a done item: it wasn't done after all. It goes back to its section.</td></tr>
+  </table>
+  <h2>How your changes reach Claude</h2>
+  <ul>
+    <li>Your ticks, dismissals and notes, and anything typed in <b>Note to Claude</b> at the top, are saved straight away.</li>
+    <li>Claude sees them at the start of its next reply, each change once, as a short list of what you changed.</li>
+    <li>Answer Claude's questions in the terminal, not here: decisions stay in one place.</li>
+  </ul>
+  <h2>Getting your attention</h2>
+  <ul>
+    <li>An item that changes glows for about a minute.</li>
+    <li>While the tab is in the background, its title counts the changes you haven't seen, e.g. "(2) Session brain".</li>
+    <li>The dropdown at the top switches between running sessions. Tick "older sessions" to see closed ones.</li>
+  </ul>
+</dialog>
 <main id="board"></main>
 <script>
 const SECTIONS = [
@@ -86,6 +132,15 @@ const SECTIONS = [
   ["promised", "I promised"], ["consider", "Consider"], ["done", "Done today"],
 ];
 const FOLDED = new Set(["consider", "done"]);
+const SECTION_HINT_BY_NAME = {
+  now: "The step Claude is on, or the question waiting for your answer",
+  juggling: "The next move is ours: threads to pick up later, finished jobs to look at",
+  waiting: "The next move is someone else's: reviewers, CI, runs, background agents",
+  check: "Said but not verified yet",
+  promised: "Things Claude said it would do later",
+  consider: "Ideas you didn't ask for",
+  done: "Finished today",
+};
 const SHOWN_PER_SECTION = 5;
 const BRAIN_POLL_MS = 3000, SESSIONS_POLL_MS = 15000;
 
@@ -170,7 +225,7 @@ function render(brain) {
   board.replaceChildren();
   for (const [section, title] of SECTIONS) {
     const items = itemsOf(brain, section);
-    const heading = element("h2", {}, title, element("span", { class: "count" }, items.length > 0 ? String(items.length) : ""));
+    const heading = element("h2", { title: SECTION_HINT_BY_NAME[section] }, title, element("span", { class: "count" }, items.length > 0 ? String(items.length) : ""));
     const list = element("ul");
     const shown = expanded.has(section) ? items : items.slice(0, SHOWN_PER_SECTION);
     for (const item of shown) list.append(itemRow(item, section));
@@ -248,6 +303,8 @@ sessionSelect.onchange = () => {
   refreshSessions(); refreshBrain();
 };
 olderBox.onchange = refreshSessions;
+document.getElementById("open-guide").onclick = () => document.getElementById("guide").showModal();
+if (new URLSearchParams(location.search).has("guide")) document.getElementById("guide").showModal();
 document.getElementById("general-note").onsubmit = (event) => {
   event.preventDefault();
   const input = event.target.querySelector("input");
