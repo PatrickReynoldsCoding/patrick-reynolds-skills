@@ -47,3 +47,4 @@ into `~/.claude/settings.json` as its README says.
 - `notify-claude-ready/` — macOS notification when Claude finishes a turn.
 - `notify-permission-request/` — macOS notification when Claude asks for permission.
 - `pending-results/` — a per-session shelf: subagent results held until you are ready, plus `todo:` capture, with a status line count per state.
+- `session-brain/` — a page beside the terminal of what to keep in mind this session (now, juggling, waiting on, to check, promises), kept current by Claude and hooks; `install.sh` sets up the server, a Dock app and the hooks.

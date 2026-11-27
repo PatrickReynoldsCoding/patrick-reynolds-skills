@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Session brain</title>
+<style>
+  :root {
+    --bg: #f6f5f2; --card: #ffffff; --text: #23252b; --muted: #6b6f7a; --faint: #a4a7b0; --line: #e4e2dc;
+    --now: #2f6fde; --now-bg: #eef3fd; --wait: #b7791f; --check: #8a5cd6; --promise: #1f8a70; --glow: #ffe9a8;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #15171b; --card: #1e2127; --text: #e6e7ea; --muted: #9a9ea8; --faint: #5f636c; --line: #2d3138;
+      --now: #6ea2ff; --now-bg: #1b2538; --wait: #e0a54a; --check: #b18cf0; --promise: #4cc29f; --glow: #4a3d12;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; }
+  header { position: sticky; top: 0; z-index: 2; display: flex; gap: 12px; align-items: center; flex-wrap: wrap;
+           padding: 8px 16px; background: var(--bg); border-bottom: 1px solid var(--line); }
+  header h1 { font-size: 14px; margin: 0; color: var(--muted); font-weight: 600; }
+  select { font: inherit; font-size: 14px; max-width: 420px; padding: 3px 6px; border-radius: 6px;
+           border: 1px solid var(--line); background: var(--card); color: var(--text); }
+  header label { font-size: 13px; color: var(--muted); display: flex; gap: 4px; align-items: center; }
+  .note-to-claude { margin-left: auto; display: flex; gap: 6px; }
+  .note-to-claude input { width: min(320px, 50vw); }
+  input[type=text] { font: inherit; font-size: 13px; padding: 3px 8px; border-radius: 6px;
+                     border: 1px solid var(--line); background: var(--card); color: var(--text); }
+  main { padding: 16px; max-width: 1280px; margin: 0 auto; display: grid; gap: 14px;
+         grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+  section h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; margin: 0 0 6px; color: var(--accent, var(--muted)); }
+  section h2 .count { color: var(--faint); font-weight: 400; margin-left: 4px; }
+  #now { grid-column: 1 / -1; background: var(--now-bg); border-color: var(--now); --accent: var(--now); }
+  #now li { font-size: 17px; }
+  #waiting { --accent: var(--wait); } #check { --accent: var(--check); } #promised { --accent: var(--promise); }
+  #consider, #done { grid-column: 1 / -1; }
+  #done li .text { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--faint); }
+  #done, #consider { opacity: .85; }
+  details > summary { cursor: pointer; list-style: none; }
+  details > summary::-webkit-details-marker { display: none; }
+  details > summary h2::before { content: "▸ "; } details[open] > summary h2::before { content: "▾ "; }
+  ul { list-style: none; margin: 0; padding: 0; }
+  li { padding: 6px 4px; border-top: 1px solid var(--line); border-radius: 4px; position: relative; }
+  li:first-child { border-top: none; }
+  li.glow { animation: glow 60s ease-out; }
+  @keyframes glow { from { background: var(--glow); } 10% { background: var(--glow); } to { background: transparent; } }
+  .row { display: flex; gap: 8px; align-items: baseline; }
+  .text { flex: 1; overflow-wrap: anywhere; }
+  .meta { font-size: 12px; color: var(--faint); white-space: nowrap; }
+  .links { display: inline-flex; gap: 6px; flex-wrap: wrap; margin-left: 4px; }
+  .links a { font-size: 12px; color: var(--accent, var(--now)); text-decoration: none; border: 1px solid var(--line);
+             border-radius: 999px; padding: 0 7px; }
+  .actions { display: none; gap: 2px; position: absolute; right: 2px; top: 4px; background: var(--card);
+             border: 1px solid var(--line); border-radius: 6px; padding: 1px 2px; }
+  #now .actions { background: var(--now-bg); }
+  li:hover .actions, li:focus-within .actions { display: flex; }
+  .actions button { font: inherit; font-size: 13px; border: none; background: none; color: var(--muted); cursor: pointer;
+                    padding: 0 4px; border-radius: 4px; }
+  .actions button:hover { background: var(--line); color: var(--text); }
+  .notes { margin: 3px 0 0 0; font-size: 13px; color: var(--muted); }
+  .notes div::before { content: "✎ "; color: var(--faint); }
+  .note-input { margin-top: 4px; display: flex; gap: 6px; } .note-input input { flex: 1; }
+  .more { font-size: 12px; color: var(--muted); background: none; border: none; cursor: pointer; padding: 4px; }
+  .empty { color: var(--faint); font-size: 13px; padding: 4px; }
+  .general-notes { grid-column: 1 / -1; font-size: 13px; color: var(--muted); }
+  @media (max-width: 600px) { .note-to-claude { margin-left: 0; width: 100%; } .note-to-claude input { flex: 1; width: auto; }
+                              .actions { display: flex; position: static; border: none; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Session brain</h1>
+  <select id="session" aria-label="Session"></select>
+  <label><input type="checkbox" id="older"> older sessions</label>
+  <form class="note-to-claude" id="general-note">
+    <input type="text" placeholder="Note to Claude…" aria-label="Note to Claude">
+  </form>
+</header>
+<main id="board"></main>
+<script>
+const SECTIONS = [
+  ["now", "Now"], ["juggling", "Juggling"], ["waiting", "Waiting on"], ["check", "To check"],
+  ["promised", "I promised"], ["consider", "Consider"], ["done", "Done today"],
+];
+const FOLDED = new Set(["consider", "done"]);
+const SHOWN_PER_SECTION = 5;
+const BRAIN_POLL_MS = 3000, SESSIONS_POLL_MS = 15000;
+
+let sessionId = decodeURIComponent(location.hash.slice(1)) || null;
+let lastUpdatedById = null;        // item id -> its "updated", from the last poll; null before the first
+let glowUntilById = {};
+let unseenChanges = 0;
+let expanded = new Set();          // sections showing all their items
+let openNoteFor = null;            // the item whose note box is open
+let sessionName = "";
+
+const sessionSelect = document.getElementById("session");
+const olderBox = document.getElementById("older");
+
+function ageOf(iso) {
+  const minutes = Math.round((Date.now() - new Date(iso)) / 60000);
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return `${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  return hours < 24 ? `${hours} h ${minutes % 60} min` : `${Math.floor(hours / 24)} d`;
+}
+
+function isToday(iso) { return new Date(iso).toDateString() === new Date().toDateString(); }
+
+function element(tag, attributes = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [name, value] of Object.entries(attributes)) {
+    if (name === "class") node.className = value; else if (name.startsWith("on")) node[name] = value; else node.setAttribute(name, value);
+  }
+  for (const child of children) node.append(child);
+  return node;
+}
+
+async function post(action, itemId, text) {
+  await fetch("/api/action", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ session: sessionId, action, item_id: itemId, text }) });
+  await refreshBrain();
+}
+
+function itemRow(item, section) {
+  const links = element("span", { class: "links" });
+  for (const link of item.links || []) links.append(element("a", { href: link.url, target: "_blank", rel: "noopener" }, link.label));
+  const age = section === "waiting" ? ageOf(item.created) : (section === "done" ? "" : "");
+  const actions = element("span", { class: "actions" });
+  if (section === "done") {
+    actions.append(element("button", { title: "Not done: put it back", onclick: () => post("untick", item.id) }, "↺"));
+  } else {
+    actions.append(
+      element("button", { title: "Done", onclick: () => post("tick", item.id) }, "✓"),
+      element("button", { title: "Add a note for Claude", onclick: () => { openNoteFor = item.id; render(window.lastBrain); } }, "✎"),
+      element("button", { title: "Not needed", onclick: () => post("dismiss", item.id) }, "×"),
+    );
+  }
+  const row = element("li", { "data-id": item.id },
+    element("div", { class: "row" }, element("span", { class: "text" }, item.text, links), element("span", { class: "meta" }, age), actions));
+  if ((item.notes || []).length > 0) {
+    const notes = element("div", { class: "notes" });
+    for (const note of item.notes) notes.append(element("div", {}, note.text));
+    row.append(notes);
+  }
+  if (openNoteFor === item.id) {
+    const input = element("input", { type: "text", placeholder: "Note for Claude, Enter to save" });
+    const form = element("form", { class: "note-input", onsubmit: (event) => {
+      event.preventDefault(); openNoteFor = null; if (input.value.trim()) post("note", item.id, input.value); else render(window.lastBrain);
+    } }, input);
+    row.append(form);
+    setTimeout(() => input.focus(), 0);
+  }
+  if ((glowUntilById[item.id] || 0) > Date.now()) row.classList.add("glow");
+  return row;
+}
+
+function itemsOf(brain, section) {
+  const items = brain.items.filter((item) => item.section === section && item.status !== "dismissed");
+  if (section === "done") return items.filter((item) => isToday(item.updated)).sort((a, b) => b.updated.localeCompare(a.updated));
+  return items.sort((a, b) => b.updated.localeCompare(a.updated));
+}
+
+function render(brain) {
+  window.lastBrain = brain;
+  const board = document.getElementById("board");
+  board.replaceChildren();
+  for (const [section, title] of SECTIONS) {
+    const items = itemsOf(brain, section);
+    const heading = element("h2", {}, title, element("span", { class: "count" }, items.length > 0 ? String(items.length) : ""));
+    const list = element("ul");
+    const shown = expanded.has(section) ? items : items.slice(0, SHOWN_PER_SECTION);
+    for (const item of shown) list.append(itemRow(item, section));
+    if (items.length === 0) list.append(element("li", { class: "empty" }, section === "now" ? "Nothing in hand." : "—"));
+    const box = element("section", { id: section });
+    if (FOLDED.has(section)) {
+      const details = element("details", { ontoggle: (event) => { if (event.target.open) expanded.add(section + ":open"); else expanded.delete(section + ":open"); } },
+        element("summary", {}, heading), list);
+      if (expanded.has(section + ":open")) details.open = true;
+      box.append(details);
+    } else {
+      box.append(heading, list);
+    }
+    if (items.length > SHOWN_PER_SECTION) {
+      const label = expanded.has(section) ? "show fewer" : `+${items.length - SHOWN_PER_SECTION} more`;
+      const more = element("button", { class: "more", onclick: () => { expanded.has(section) ? expanded.delete(section) : expanded.add(section); render(brain); } }, label);
+      (FOLDED.has(section) ? box.querySelector("details") : box).append(more);
+    }
+    board.append(box);
+  }
+  const todaysNotes = (brain.notes || []).filter((note) => isToday(note.at));
+  if (todaysNotes.length > 0) {
+    board.append(element("div", { class: "general-notes" }, "Your notes to Claude today: " + todaysNotes.map((note) => note.text).join(" · ")));
+  }
+}
+
+function noticeChanges(brain) {
+  const updatedById = {};
+  for (const item of brain.items) updatedById[item.id] = item.updated;
+  if (lastUpdatedById !== null) {
+    for (const [id, updated] of Object.entries(updatedById)) {
+      if (lastUpdatedById[id] !== updated) {
+        glowUntilById[id] = Date.now() + 60000;
+        if (document.hidden) unseenChanges += 1;
+      }
+    }
+  }
+  lastUpdatedById = updatedById;
+  updateTitle();
+}
+
+function updateTitle() {
+  const prefix = unseenChanges > 0 ? `(${unseenChanges}) ` : "";
+  document.title = `${prefix}Session brain${sessionName ? " — " + sessionName : ""}`;
+}
+
+async function refreshBrain() {
+  if (!sessionId) return;
+  const brain = await (await fetch(`/api/brain?session=${encodeURIComponent(sessionId)}`)).json();
+  noticeChanges(brain);
+  if (openNoteFor === null || !document.activeElement || document.activeElement.tagName !== "INPUT") render(brain);
+}
+
+async function refreshSessions() {
+  const sessions = await (await fetch(`/api/sessions${olderBox.checked ? "?older=1" : ""}`)).json();
+  if (!sessionId && sessions.length > 0) sessionId = sessions[0].id;
+  if (sessionId && !sessions.some((session) => session.id === sessionId)) {
+    sessions.unshift({ id: sessionId, name: `Session ${sessionId.slice(0, 8)}`, active: false });
+  }
+  sessionSelect.replaceChildren();
+  for (const session of sessions) {
+    const label = session.active
+      ? `${session.name}${session.where ? " · " + session.where : ""}`
+      : `${session.name} (closed, ${ageOf(new Date(session.last_active * 1000).toISOString())} ago)`;
+    sessionSelect.append(element("option", { value: session.id }, label));
+  }
+  sessionSelect.value = sessionId;
+  sessionName = (sessions.find((session) => session.id === sessionId) || {}).name || "";
+  updateTitle();
+}
+
+sessionSelect.onchange = () => {
+  sessionId = sessionSelect.value; location.hash = sessionId;
+  lastUpdatedById = null; glowUntilById = {}; unseenChanges = 0; expanded = new Set();
+  refreshSessions(); refreshBrain();
+};
+olderBox.onchange = refreshSessions;
+document.getElementById("general-note").onsubmit = (event) => {
+  event.preventDefault();
+  const input = event.target.querySelector("input");
+  if (input.value.trim()) post("general_note", null, input.value);
+  input.value = "";
+};
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { unseenChanges = 0; updateTitle(); } });
+window.addEventListener("hashchange", () => { const id = decodeURIComponent(location.hash.slice(1)); if (id && id !== sessionId) { sessionId = id; sessionSelect.onchange(); } });
+
+refreshSessions().then(refreshBrain);
+setInterval(refreshBrain, BRAIN_POLL_MS);
+setInterval(refreshSessions, SESSIONS_POLL_MS);
+</script>
+</body>
+</html>

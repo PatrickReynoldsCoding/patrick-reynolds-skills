@@ -1,0 +1,75 @@
+# session-brain (a page of what to keep in mind this session)
+
+## What this does
+
+A page on http://localhost:8765, kept open beside the terminal, that shows what you are juggling in a Claude Code
+session. Claude adds to it as you work, hooks add background jobs on their own, and you can tick items off.
+
+| Section | What's in it | Added by |
+|---|---|---|
+| Now | The step Claude is on, or the question it is waiting for you to answer | Claude |
+| Juggling | Threads that need more work later, and background jobs that finished ("Finished: …") | Claude, hooks |
+| Waiting on | Background commands and agents, reviewers, CI runs, with how long they've waited | hooks, Claude |
+| To check | Things Claude stated but hasn't verified | Claude |
+| I promised | Things Claude said it would do later | Claude |
+| Consider | Ideas you didn't ask for (folded) | Claude |
+| Done today | What finished today (folded, faded) | Claude, you |
+
+- **One page per session.** A slim dropdown at the top switches between the sessions whose Claude process is running,
+  labelled Orca or terminal. Tick "older sessions" to see closed ones.
+- **What you can do on it:** tick an item off ✓, dismiss it ×, add a note ✎, or type a note to Claude at the top.
+  Claude sees your changes at the start of its next reply. Answers to Claude's questions still go in the terminal.
+- **Quiet attention:** a changed item glows for a minute, and the tab title shows a count of changes you haven't seen.
+- **Not on it:** code, logs, every tool step, secrets. One line per item, at most 5 shown per section.
+
+## Install
+
+```
+./install.sh
+```
+
+Then drag `~/Applications/Session Brain.app` to the Dock. It opens the page in its own Chrome window (or your browser
+without Chrome), and starts the server if it isn't running. `install.sh` can be run again after a change: it replaces
+every part.
+
+| Part | Where |
+|---|---|
+| Code | `~/.claude/brain/` |
+| Server, started at login and restarted if it stops | `~/Library/LaunchAgents/com.paddymac.session-brain.plist` (log: `~/.claude/brain/server.log`) |
+| App | `~/Applications/Session Brain.app` (icon: `app/SessionBrain.icns`, drawn from `app/icon.html`) |
+| Hooks | `~/.claude/settings.json` (a backup goes to `~/.claude/backups/`) |
+| Rule telling Claude when to add to each section | appended to `~/.claude/CLAUDE.md` from `claude_md_rule.md` |
+| Each session's items | `~/.claude/notes/sessions/<session id>.brain.json` |
+
+## How it works
+
+- **`brain.py`**, Claude's command line: `add <section> "<text>" [--link <label> <url>]`, `done <id>`, `drop <id>`,
+  `move <id> <section>`, `edit <id> "<text>"`, `list`, `url`. The session comes from `$CLAUDE_CODE_SESSION_ID`.
+- **`brain_server.py`** serves the page and its data. Running sessions come from Claude Code's `~/.claude/sessions/*.json`
+  (one per running process); names come from the session's title in its transcript.
+- **`brain_hooks.py`**:
+
+  | Hook | What it does |
+  |---|---|
+  | `PostToolUse` (Bash, Agent) | A background command or agent goes into Waiting on. A subagent's own jobs and foreground commands don't. |
+  | `Stop`, `SubagentStop` | A waiting job that's no longer in the payload's running `background_tasks` moves to Juggling as "Finished: …". |
+  | `UserPromptSubmit` | Your ticks, dismissals and notes since Claude's last reply go into its context, once each. |
+
+  A failing hook writes to `~/.claude/brain/hook_errors.log` and never interrupts the session.
+
+## What it costs in tokens
+
+- The page, the server and the job hooks: none.
+- Your page changes: a few lines in Claude's context, only on the prompt after you change something.
+- Claude's own updates: one short `brain.py` command per item.
+
+## Uninstall
+
+```
+launchctl bootout gui/$(id -u)/com.paddymac.session-brain
+rm ~/Library/LaunchAgents/com.paddymac.session-brain.plist
+rm -rf ~/.claude/brain "$HOME/Applications/Session Brain.app"
+```
+
+Then remove the `brain_hooks.py` hooks from `~/.claude/settings.json`, and the "Session brain page" section from
+`~/.claude/CLAUDE.md`.
