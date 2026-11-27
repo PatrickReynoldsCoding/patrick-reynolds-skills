@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Session brain — mock</title>
+<style>
+  :root {
+    --bg: #f6f5f2; --card: #ffffff; --text: #23252b; --muted: #6b6f7a; --faint: #a4a7b0; --line: #e4e2dc;
+    --now: #2f6fde; --now-bg: #eef3fd; --juggle: #d0582f; --wait: #b7791f; --result: #8a5cd6; --promise: #1f8a70;
+    --glow: #ffe9a8; --drop: #2f6fde;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #15171b; --card: #1e2127; --text: #e6e7ea; --muted: #9a9ea8; --faint: #5f636c; --line: #2d3138;
+      --now: #6ea2ff; --now-bg: #1b2538; --juggle: #ff8a5c; --wait: #e0a54a; --result: #b18cf0; --promise: #4cc29f;
+      --glow: #4a3d12; --drop: #6ea2ff;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; }
+  header { position: sticky; top: 0; z-index: 2; display: flex; gap: 12px; align-items: center; flex-wrap: wrap;
+           padding: 8px 16px; background: var(--bg); border-bottom: 1px solid var(--line); }
+  header h1 { font-size: 14px; margin: 0; color: var(--muted); font-weight: 600; }
+  .mock-badge { font-size: 12px; color: var(--juggle); border: 1px solid var(--juggle); border-radius: 999px; padding: 0 8px; }
+  select, input[type=text] { font: inherit; font-size: 13px; padding: 3px 8px; border-radius: 6px;
+                             border: 1px solid var(--line); background: var(--card); color: var(--text); }
+  .note-to-claude { margin-left: auto; } .note-to-claude input { width: min(300px, 50vw); }
+  .reset { font: inherit; font-size: 12px; border: 1px solid var(--line); background: var(--card); color: var(--muted);
+           border-radius: 6px; padding: 2px 8px; cursor: pointer; }
+  main { padding: 16px; max-width: 1280px; margin: 0 auto; display: grid; gap: 14px;
+         grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); align-items: start; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+  section h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; margin: 0 0 4px; color: var(--accent, var(--muted)); }
+  section h2 .count { color: var(--faint); font-weight: 400; margin-left: 4px; }
+  section .hint { font-size: 12px; color: var(--faint); margin: 0 0 6px; }
+  #now { grid-column: 1 / -1; background: var(--now-bg); border-color: var(--now); --accent: var(--now); }
+  #now .entry-title { font-size: 17px; }
+  #juggling { --accent: var(--juggle); } #waiting { --accent: var(--wait); } #results { --accent: var(--result); }
+  #promised { --accent: var(--promise); }
+  #consider, #done { grid-column: 1 / -1; opacity: .85; }
+  #done .entry-title { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--faint); }
+  ol, ul { list-style: none; margin: 0; padding: 0; }
+  .entry { border-top: 1px solid var(--line); border-radius: 4px; }
+  .entry:first-child { border-top: none; }
+  .entry-row { display: flex; gap: 6px; align-items: baseline; padding: 6px 2px; cursor: pointer; }
+  .entry-row:hover { background: color-mix(in srgb, var(--line) 45%, transparent); }
+  .position { font-size: 12px; color: var(--juggle); font-weight: 700; min-width: 16px; text-align: right; }
+  .handle { cursor: grab; color: var(--faint); user-select: none; padding: 0 2px; }
+  .twisty { color: var(--muted); width: 14px; font-size: 13px; }
+  details > summary { cursor: pointer; list-style: none; }
+  details > summary::-webkit-details-marker { display: none; }
+  details > summary h2::before { content: "▸ "; } details[open] > summary h2::before { content: "▾ "; }
+  .entry-title { flex: 1; overflow-wrap: anywhere; }
+  .badge { font-size: 11px; border-radius: 999px; padding: 0 6px; border: 1px solid var(--line); color: var(--muted); }
+  .meta { font-size: 12px; color: var(--faint); white-space: nowrap; }
+  .actions { display: none; gap: 2px; }
+  .entry-row:hover .actions, .entry-row:focus-within .actions { display: flex; }
+  .actions button { font: inherit; font-size: 13px; border: none; background: none; color: var(--muted); cursor: pointer;
+                    padding: 0 4px; border-radius: 4px; }
+  .actions button:hover { background: var(--line); color: var(--text); }
+  .details { margin: 0 0 8px 34px; font-size: 14px; color: var(--muted); }
+  .details li { padding: 1px 0; } .details li::before { content: "· "; color: var(--faint); }
+  .details a { color: var(--accent, var(--now)); }
+  .children { margin: 0 0 6px 26px; border-left: 2px solid var(--line); padding-left: 8px; }
+  .children .entry-row { padding: 4px 2px; }
+  .entry.dragging { opacity: .4; }
+  .entry.drop-above { box-shadow: inset 0 2px 0 var(--drop); }
+  .glow > .entry-row { animation: glow 6s ease-out; }
+  @keyframes glow { from { background: var(--glow); } to { background: transparent; } }
+  .empty-note { grid-column: 1 / -1; font-size: 12px; color: var(--faint); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Session brain</h1>
+  <span class="mock-badge">mock: made-up data, changes stay in this tab</span>
+  <select aria-label="Session"><option>Pricing service refactor · Orca</option><option>Flaky checkout tests · terminal</option></select>
+  <form class="note-to-claude" onsubmit="event.preventDefault(); this.reset();"><input type="text" placeholder="Note to Claude…"></form>
+  <button class="reset" onclick="localStorage.removeItem(STORE_KEY); location.reload()">Reset mock</button>
+</header>
+<main id="board"></main>
+<script>
+const STORE_KEY = "session-brain-mock-v1";
+
+// Each entry: title, optional details (lines, shown when expanded), optional children (a group), optional meta and badge.
+const MOCK = {
+  now: [
+    { id: "n1", title: "Which pricing rule goes first: bulk discount or loyalty points?", badge: "question",
+      details: ["1. Bulk first (recommended): matches the invoice the finance team checks", "2. Loyalty first: customers see a bigger saving", "Asked 4 min ago"] },
+  ],
+  juggling: [
+    { id: "j1", title: "Check", badge: "3 to look at", children: [
+      { id: "j1a", title: "Does the cache survive a restart?", details: ["Said it does, not tested", "Test: restart the service, call /prices twice, compare timings"] },
+      { id: "j1b", title: "Is the old discount table still read anywhere?", details: ["Found 2 callers in the API", "One may be dead code"] },
+      { id: "j1c", title: "Do the new totals match last month's invoices?", details: ["Needs the finance export", "Compare 50 invoices"] },
+    ] },
+    { id: "j2", title: "Rename PriceCalc to PricingEngine now or after the merge?",
+      details: ["Now: one rename commit, before the stack is reviewed", "After: no churn for reviewers, but two names for a week"] },
+    { id: "j3", title: "Keep the old discount table as a fallback?", details: ["It costs one extra query per order", "Nothing has used it since March"] },
+    { id: "j4", title: "Split the PR before review?", details: ["1,240 lines, 3 ideas", "Could be: rename, new rule engine, migration"] },
+  ],
+  waiting: [
+    { id: "w1", title: "PR reviews", badge: "3 PRs", children: [
+      { id: "w1a", title: "#412 rule engine: Alex reviewing", meta: "2 d", details: ["12 comments, 10 answered", "Asked for a second look at the rounding"] },
+      { id: "w1b", title: "#413 migration: approved", meta: "1 d", details: ["Merge after #412"] },
+      { id: "w1c", title: "#414 rename: no reviewer yet", meta: "3 h", details: ["Ask in the team channel?"] },
+    ] },
+    { id: "w2", title: "Load test run", meta: "18 min", details: ["Started 14:02, usually takes ~25 min", "Run 8812: <a href='#'>open</a>"] },
+    { id: "w3", title: "Agent: find every caller of applyDiscount", meta: "3 min", details: ["Background agent, read-only"] },
+  ],
+  results: [
+    { id: "r1", title: "Agent: audit of the discount rules", meta: "6 min ago",
+      details: ["14 rules found, 2 conflict (bulk vs. seasonal)", "1 rule is never reached", "Full report: notes/pricing/rules-audit.md"] },
+    { id: "r2", title: "Benchmark: new engine vs old", meta: "21 min ago",
+      details: ["p50 4.1 → 3.8 ms, p99 19 → 12 ms", "Memory unchanged", "Same output on 10,000 orders"] },
+  ],
+  promised: [],
+  consider: [
+    { id: "c1", title: "Cache the tax table too", details: ["Same pattern as prices", "Saves ~1 ms per order"] },
+    { id: "c2", title: "Write the rounding rule down in the README" },
+  ],
+  done: [
+    { id: "d1", title: "Rule engine passes all 212 tests" },
+    { id: "d2", title: "Migration script dry run on staging" },
+  ],
+};
+
+const SECTIONS = [
+  ["now", "Now", "The one thing in hand: the step Claude is on, or the question waiting for you"],
+  ["juggling", "Juggling", "Decisions in the air, in the order you'll take them. Drag to reorder"],
+  ["waiting", "Waiting on", "Out of our hands: reviews, runs, background agents"],
+  ["results", "Results", "Came back from an agent or a run: look at these"],
+  ["promised", "I promised", "Things Claude said it would do later"],
+  ["consider", "Consider", "Ideas you didn't ask for"],
+  ["done", "Done today", "Finished today"],
+];
+const FOLDED = new Set(["consider", "done"]);
+const REORDERABLE = new Set(["juggling"]);
+
+let state = JSON.parse(localStorage.getItem(STORE_KEY) || "null") || { data: MOCK, open: {}, folded: {} };
+let glowId = null;
+const save = () => localStorage.setItem(STORE_KEY, JSON.stringify(state));
+
+function element(tag, attributes = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [name, value] of Object.entries(attributes)) {
+    if (name === "class") node.className = value;
+    else if (name === "html") node.innerHTML = value;
+    else if (name.startsWith("on")) node[name] = value;
+    else node.setAttribute(name, value);
+  }
+  for (const child of children) if (child !== null && child !== undefined) node.append(child);
+  return node;
+}
+
+function removeEntry(list, id) {
+  for (let index = 0; index < list.length; index++) {
+    if (list[index].id === id) return list.splice(index, 1)[0];
+    if (list[index].children) {
+      const removed = removeEntry(list[index].children, id);
+      if (removed) { if (list[index].children.length === 0) list.splice(index, 1); return removed; }
+    }
+  }
+  return null;
+}
+
+function moveTo(section, id) {
+  for (const [name] of SECTIONS) {
+    const removed = removeEntry(state.data[name], id);
+    if (removed) { delete removed.children; state.data[section].unshift(removed); break; }
+  }
+  glowId = id; save(); render();
+}
+
+function dismiss(id) {
+  for (const [name] of SECTIONS) if (removeEntry(state.data[name], id)) break;
+  save(); render();
+}
+
+function entryNode(entry, section, position, isChild) {
+  const isOpen = !!state.open[entry.id];
+  const hasMore = (entry.details && entry.details.length) || (entry.children && entry.children.length);
+  const actions = element("span", { class: "actions" });
+  if (section === "results") actions.append(element("button", { title: "Looked at it", onclick: (event) => { event.stopPropagation(); moveTo("done", entry.id); } }, "✓"));
+  else if (section !== "done" && !entry.children) actions.append(element("button", { title: "Done", onclick: (event) => { event.stopPropagation(); moveTo("done", entry.id); } }, "✓"));
+  if (section !== "done") actions.append(element("button", { title: "Not needed", onclick: (event) => { event.stopPropagation(); dismiss(entry.id); } }, "×"));
+
+  const row = element("div", { class: "entry-row", tabindex: "0",
+      onclick: () => { if (hasMore) { state.open[entry.id] = !isOpen; save(); render(); } },
+      onkeydown: (event) => { if (event.key === "Enter" && hasMore) { state.open[entry.id] = !isOpen; save(); render(); } } },
+    REORDERABLE.has(section) && !isChild ? element("span", { class: "handle", title: "Drag to reorder" }, "⋮⋮") : null,
+    REORDERABLE.has(section) && !isChild ? element("span", { class: "position" }, String(position)) : null,
+    element("span", { class: "twisty" }, hasMore ? (isOpen ? "▾" : "▸") : ""),
+    element("span", { class: "entry-title" }, entry.title),
+    entry.badge ? element("span", { class: "badge" }, entry.badge) : null,
+    entry.meta ? element("span", { class: "meta" }, entry.meta) : null,
+    actions);
+  const node = element("li", { class: "entry" + (glowId === entry.id ? " glow" : ""), "data-id": entry.id }, row);
+  if (isOpen && entry.details) node.append(element("ul", { class: "details" }, ...entry.details.map((line) => element("li", { html: line }))));
+  if (isOpen && entry.children) {
+    const children = element("ol", { class: "children" });
+    for (const child of entry.children) children.append(entryNode(child, section, 0, true));
+    node.append(children);
+  }
+  if (REORDERABLE.has(section) && !isChild) makeDraggable(node, section);
+  return node;
+}
+
+let draggedId = null;
+function makeDraggable(node, section) {
+  node.draggable = true;
+  node.ondragstart = (event) => { draggedId = node.dataset.id; node.classList.add("dragging"); event.dataTransfer.effectAllowed = "move"; };
+  node.ondragend = () => { node.classList.remove("dragging"); document.querySelectorAll(".drop-above").forEach((other) => other.classList.remove("drop-above")); };
+  node.ondragover = (event) => { event.preventDefault(); document.querySelectorAll(".drop-above").forEach((other) => other.classList.remove("drop-above")); node.classList.add("drop-above"); };
+  node.ondrop = (event) => {
+    event.preventDefault();
+    const list = state.data[section];
+    const from = list.findIndex((entry) => entry.id === draggedId);
+    const to = list.findIndex((entry) => entry.id === node.dataset.id);
+    if (from < 0 || to < 0 || from === to) return;
+    const [moved] = list.splice(from, 1);
+    list.splice(from < to ? to - 1 : to, 0, moved);
+    glowId = moved.id; save(); render();
+  };
+}
+
+function render() {
+  const board = document.getElementById("board");
+  board.replaceChildren();
+  const hidden = [];
+  for (const [section, title, hint] of SECTIONS) {
+    const entries = state.data[section];
+    if (entries.length === 0) { hidden.push(title); continue; }
+    const list = element(REORDERABLE.has(section) ? "ol" : "ul");
+    entries.forEach((entry, index) => list.append(entryNode(entry, section, index + 1, false)));
+    const heading = element("h2", { title: hint }, title, element("span", { class: "count" }, String(entries.length)));
+    const box = element("section", { id: section });
+    if (FOLDED.has(section)) {
+      const details = element("details", { ontoggle: (event) => { state.folded[section] = !event.target.open; save(); } },
+        element("summary", {}, heading), list);
+      details.open = state.folded[section] === false;
+      box.append(details);
+    } else {
+      box.append(heading, element("p", { class: "hint" }, hint), list);
+    }
+    board.append(box);
+  }
+  if (hidden.length > 0) board.append(element("div", { class: "empty-note" }, `Hidden while empty: ${hidden.join(", ")}`));
+  setTimeout(() => { glowId = null; }, 100);
+}
+render();
+</script>
+</body>
+</html>

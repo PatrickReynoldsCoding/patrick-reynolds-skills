@@ -20,6 +20,7 @@ from brain_store import DISMISSED, DONE, OPEN, find_item, now_iso, read_brain, r
 
 PORT = 8765
 PAGE_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "page.html")
+MOCK_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "mock.html")
 TRANSCRIPTS_GLOB = os.path.expanduser("~/.claude/projects/*/*.jsonl")
 # Claude Code writes one record per running session process: <pid>.json, with its sessionId and entrypoint.
 RUNNING_SESSIONS_GLOB = os.path.expanduser("~/.claude/sessions/*.json")
@@ -136,6 +137,9 @@ class BrainHandler(BaseHTTPRequestHandler):
         query = parse_qs(url.query)
         if url.path == "/":
             with open(PAGE_PATH, "rb") as page:
+                self._send(200, page.read(), "text/html; charset=utf-8")
+        elif url.path == "/mock" and os.path.exists(MOCK_PATH):
+            with open(MOCK_PATH, "rb") as page:
                 self._send(200, page.read(), "text/html; charset=utf-8")
         elif url.path == "/api/sessions":
             self._send_json(list_sessions(include_older=query.get("older") == ["1"]))

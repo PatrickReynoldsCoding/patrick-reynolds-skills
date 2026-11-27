@@ -24,6 +24,13 @@ session. Claude adds to it as you work, hooks add background jobs on their own, 
 - **Quiet attention:** a changed item glows for a minute, and the tab title shows a count of changes you haven't seen.
 - **Not on it:** code, logs, every tool step, secrets. One line per item, at most 5 shown per section.
 
+## Mock
+
+`http://localhost:8765/mock` is a design mock with made-up data, for trying ideas before they reach the real page: a
+reorderable Juggling queue (decisions in the order you'll take them), groups ("Check", "PR reviews") whose entries
+open into detail lines, a Results panel for what came back from agents and runs, and panels that hide while empty.
+Changes stay in that browser tab ("Reset mock" undoes them).
+
 ## Install
 
 ```
