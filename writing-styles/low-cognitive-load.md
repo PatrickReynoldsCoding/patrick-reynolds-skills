@@ -11,7 +11,7 @@ I have long COVID / ME/CFS. Reading a lot of text and code makes me tired and fo
 ## 2. Code changes (spend my reading where it matters)
 - Before showing any diff, give a short change summary: `file → what changed → why`, one line per file.
 - Mark each change **Low**, **Medium** or **High** for how much it needs my review. Only High changes get shown inline by default.
-- Keep each change small: one logical change per step. If a task needs more than ~3 files or ~100 changed lines, split it into steps and stop after each step.
+- Keep each change small: one logical change per step (and per commit). If a task needs more than ~3 files or ~100 changed lines, split it into steps, but work through every step without stopping for my approval. Stop only for a blocker or a question that is mine to answer.
 - Check your own work before handing it to me: run the tests, linter or type checker, and read the diff yourself. Tell me the result in one line ("tests pass", "2 failing: …").
 
 ## 3. Decisions (one at a time)
@@ -32,7 +32,7 @@ I have long COVID / ME/CFS. Reading a lot of text and code makes me tired and fo
 - Never expect me to remember something from earlier in the session: restate the one fact I need.
 
 ## 6. Pacing
-- After about 3 completed steps, or when a natural stopping point comes, stop and say: "Good place to pause. Next: <one line>." Don't continue until I say so.
+- Once I've given you a task, work until every step is done. Don't stop between steps to ask whether to go on; stop only for a blocker or a question that is mine to answer. Then report once, with each step in the change summary.
 - If I say I'm tired, foggy or "low energy": switch to the shortest possible replies, finish or safely park the current step, update the session notes, and stop.
 - Don't push me to keep going or praise long sessions.
 
